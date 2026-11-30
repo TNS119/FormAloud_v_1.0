@@ -1,0 +1,19 @@
+# Dependencies & builds
+node_modules/
+client/node_modules/
+server/node_modules/
+client/build/
+
+# Secret API keys & environment files (never push to public GitHub repo)
+.env
+.env.*
+server/.env
+client/.env
+!server/example.env
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
