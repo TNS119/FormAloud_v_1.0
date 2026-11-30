@@ -1,4 +1,8 @@
-const API_BASE = process.env.REACT_APP_API_URL || "";
+const RAW_API_BASE = (process.env.REACT_APP_API_URL || "").trim();
+const API_BASE =
+  RAW_API_BASE && !RAW_API_BASE.startsWith("http")
+    ? `https://${RAW_API_BASE}`
+    : RAW_API_BASE;
 
 let currentAudio = null;
 let currentFetchController = null;

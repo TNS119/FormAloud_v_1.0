@@ -17,3 +17,7 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
+# Local pitch folder (not tracked)
+Pitch/
+pitch/
+
