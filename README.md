@@ -45,14 +45,17 @@ FormAloud guides users through the following 9 fields:
 flowchart LR
     U[User Voice / Text] --> FE[React Frontend]
     FE -->|Web Speech API te-IN| SR[speechRecognition.js]
-    FE -->|POST /api/extract-answer| API[Express API]
+    FE -->|POST /api/extract-answer| API[Express Server]
     FE -->|POST /api/speak| API
+    API -->|Serves production build| FE
     API -->|If GROQ_API_KEY set| GROQ[Groq LLM Extraction]
     API -->|Fallback| LP[Local Parser + Telugu Rules]
     API -->|If ELEVENLABS_API_KEY set| EL[ElevenLabs TTS v3]
     EL -->|Audio MP3| FE
     FE -->|If 503 keyNotSet / error| BS[Browser SpeechSynthesis te-IN]
 ```
+
+In production, the Express server serves both the `/api/*` endpoints and the built React application (`client/build`) from a single origin.
 
 ---
 
@@ -63,7 +66,6 @@ flowchart LR
 - **Optional AI Services:**
   - **Groq SDK** (`openai/gpt-oss-120b` by default, configurable via `GROQ_MODEL`) for structured answer extraction and natural Telugu conversational replies
   - **ElevenLabs SDK** (`eleven_v3`, Telugu `languageCode: "te"`, `mp3_44100_128`) for natural Telugu voice synthesis
-- **Deployment:** Render (`render.yaml` Blueprint — Node Web Service + Static Site)
 
 ---
 
@@ -71,7 +73,6 @@ flowchart LR
 
 | Method & Path | Description | Request Body | Response |
 |---------------|-------------|--------------|----------|
-| `GET /` | Basic service status check | — | Plain text status string |
 | `GET /api/health` | Reports API readiness and which optional keys are configured | — | `{ status, groqConfigured, elevenLabsConfigured, missingKeys, message }` |
 | `POST /api/extract-answer` | Extracts and validates a field value from the user's answer (uses Groq if configured, local parser otherwise) | `{ field: string, answer: string }` | `{ valid, isConversational, reply, value, reason, keyNotSet, fallback }` |
 | `POST /api/speak` | Synthesizes Telugu speech audio via ElevenLabs (cached in memory) | `{ text: string }` | `audio/mpeg` binary stream, or `503` `{ keyNotSet: true, message }` when `ELEVENLABS_API_KEY` is unset |
@@ -80,59 +81,14 @@ flowchart LR
 
 ## Environment Variables
 
-### Backend (`server/`)
-
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `PORT` | No | `5000` | Port the Express server listens on (automatically injected by Render) |
-| `NODE_ENV` | No | — | Set to `production` on Render |
+| `PORT` | No | `5000` | Port the Express server listens on |
+| `NODE_ENV` | No | — | Set to `production` in production environments |
 | `GROQ_API_KEY` | No | — | Enables Groq LLM extraction; falls back to the local parser when unset |
 | `GROQ_MODEL` | No | `openai/gpt-oss-120b` | Overrides the Groq model used for extraction |
 | `ELEVENLABS_API_KEY` | No | — | Enables ElevenLabs Telugu TTS; falls back to browser `SpeechSynthesis` when unset |
 | `ELEVENLABS_VOICE_ID` | No | `Xb7hH8MSUJpSbSDYk0k2` | ElevenLabs voice ID used for synthesis |
-
-### Frontend (`client/`)
-
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `REACT_APP_API_URL` | Production only | `""` (uses CRA dev proxy to `http://localhost:5000`) | Public base URL of the deployed backend API (e.g., `https://formaloud-api.onrender.com`) |
-
----
-
-## Deployment on Render
-
-This repository includes a [`render.yaml`](./render.yaml) Blueprint that provisions two Render services:
-
-1. **`formaloud-api`** — Node.js Web Service (`rootDir: server`, health check at `/api/health`).
-2. **`formaloud-web`** — Static Site (`rootDir: client`, publishes `build/` with SPA rewrite `/*` -> `/index.html`).
-
-### Option 1: Deploy with Render Blueprint (Recommended)
-
-1. Push this repository to GitHub or GitLab.
-2. In the [Render Dashboard](https://dashboard.render.com/), click **New +** -> **Blueprint**.
-3. Select this repository. Render will automatically detect `render.yaml` and prepare both `formaloud-api` and `formaloud-web`.
-4. (Optional) When prompted for secret environment variables on `formaloud-api`, add `GROQ_API_KEY` and `ELEVENLABS_API_KEY`. You can also leave them empty to run with local fallbacks.
-5. Wait for `formaloud-api` to finish deploying and copy its public URL (e.g., `https://formaloud-api.onrender.com`).
-6. Open `formaloud-web` -> **Environment**, set `REACT_APP_API_URL` to that exact backend URL (without a trailing path), and trigger a **Manual Deploy** (since React inlines `REACT_APP_*` variables at build time).
-
-### Option 2: Manual Setup on Render
-
-If you prefer creating services individually without Blueprint:
-
-- **Backend Web Service:**
-  - Root Directory: `server`
-  - Build Command: `npm install`
-  - Start Command: `npm start`
-  - Health Check Path: `/api/health`
-  - Optional Env Vars: `NODE_ENV=production`, `GROQ_API_KEY`, `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`
-- **Frontend Static Site:**
-  - Root Directory: `client`
-  - Build Command: `npm install && npm run build`
-  - Publish Directory: `build`
-  - Redirects/Rewrites: Source `/*`, Destination `/index.html`, Action `Rewrite`
-  - Env Var: `REACT_APP_API_URL=https://<your-backend-service>.onrender.com`
-
-> **Note:** On Render's Free plan, the backend web service spins down after inactivity and may take a short moment to wake up on the first request. Verify readiness anytime at `https://<your-backend-service>.onrender.com/api/health`.
 
 ---
 
@@ -167,6 +123,13 @@ ELEVENLABS_VOICE_ID=Xb7hH8MSUJpSbSDYk0k2
 
 Restart the backend server after updating `server/.env`.
 
+### Production Build
+
+```bash
+cd client && npm install && npm run build
+cd ../server && npm install && npm start
+```
+
 ---
 
 ## Browser Support
@@ -181,7 +144,7 @@ Restart the backend server after updating `server/.env`.
 ```text
 .
 ├── .gitignore
-├── render.yaml                     # Render Blueprint (API web service + static frontend)
+├── render.yaml                     # Single-service deployment blueprint
 ├── README.md
 ├── client/                         # React + Styled Components frontend
 │   ├── package.json
@@ -197,10 +160,10 @@ Restart the backend server after updating `server/.env`.
 │       └── services/
 │           ├── speechRecognition.js # Web Speech API (te-IN) + digit mode & abort handling
 │           └── speechService.js     # /api/speak + caching/prefetch + SpeechSynthesis fallback
-└── server/                         # Node.js + Express backend
+└── server/                         # Node.js + Express backend (serves API + client/build)
     ├── example.env
     ├── package.json
-    ├── server.js                   # Express app + CORS + GET /api/health
+    ├── server.js                   # Express app, static hosting & GET /api/health
     ├── routes/
     │   ├── extract.js              # POST /api/extract-answer
     │   └── speech.js               # POST /api/speak

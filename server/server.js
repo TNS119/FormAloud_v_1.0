@@ -1,5 +1,7 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
+const fs = require("fs");
 require("dotenv").config();
 
 const extractRoute = require("./routes/extract");
@@ -35,9 +37,22 @@ app.get("/api/health", (req, res) => {
 app.use("/api", extractRoute);
 app.use("/api", speechRoute);
 
-app.get("/", (req, res) => {
-  res.send("FormAloud Voice Form API Running...");
-});
+const clientBuildPath = path.join(__dirname, "..", "client", "build");
+const hasClientBuild = fs.existsSync(path.join(clientBuildPath, "index.html"));
+
+if (hasClientBuild) {
+  app.use(express.static(clientBuildPath));
+  app.get("*", (req, res) => {
+    if (req.path.startsWith("/api")) {
+      return res.status(404).json({ error: "API route not found" });
+    }
+    return res.sendFile(path.join(clientBuildPath, "index.html"));
+  });
+} else {
+  app.get("/", (req, res) => {
+    res.send("FormAloud Voice Form API Running...");
+  });
+}
 
 const PORT = process.env.PORT || 5000;
 
