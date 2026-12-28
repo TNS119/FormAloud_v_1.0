@@ -43,7 +43,9 @@ import {
   QuestionsStatus
 } from "./StyledComponents";
 
-const RAW_API_BASE = (process.env.REACT_APP_API_URL || "").trim();
+const RAW_API_BASE = (process.env.REACT_APP_API_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
 const API_BASE =
   RAW_API_BASE && !RAW_API_BASE.startsWith("http")
     ? `https://${RAW_API_BASE}`
@@ -389,7 +391,7 @@ const HomePage = () => {
         <BrandGroup>
           <Heading>FormAloud</Heading>
           <SubTitle>
-            Voice-First Telugu Citizen Form Assistant (Public Infrastructure &amp; Civic Services)
+            Voice-First Telugu Citizen Form Assistant
           </SubTitle>
         </BrandGroup>
         <StatusGroup>

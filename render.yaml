@@ -8,8 +8,8 @@ services:
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
-      - key: PORT
-        value: 5000
+      - key: NODE_ENV
+        value: production
       - key: GROQ_API_KEY
         sync: false
       - key: ELEVENLABS_API_KEY
@@ -28,8 +28,7 @@ services:
         source: /*
         destination: /index.html
     envVars:
+      # Set this in the Render dashboard to the public URL of formaloud-api
+      # (e.g., https://formaloud-api.onrender.com), then trigger a manual deploy.
       - key: REACT_APP_API_URL
-        fromService:
-          type: web
-          name: formaloud-api
-          property: host
+        sync: false
